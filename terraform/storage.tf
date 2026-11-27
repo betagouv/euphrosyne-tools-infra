@@ -21,6 +21,13 @@ resource "azurerm_storage_share" "guacd-storage-filetransfer" {
   storage_account_id = azurerm_storage_account.sa.id
   quota              = 102400
 
+  // Standard (pay-as-you-go) share: the tier only changes billing, not
+  // performance. Without this attribute the share stays on the account's
+  // default, TransactionOptimized, which has the highest per-GiB storage price
+  // and is only worth it for transaction-heavy workloads.
+  // See var.filetransfer_share_access_tier before changing it.
+  access_tier = var.filetransfer_share_access_tier
+
   lifecycle {
     prevent_destroy = true
   }
