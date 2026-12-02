@@ -133,6 +133,19 @@ Allowed flows inside the VNet:
 
 All other traffic coming from the VNet is denied, and VMs cannot open connections to the VNet: a project VM cannot reach another VM, guacd or MySQL. Traffic from VMs to Azure Storage and Internet is not restricted by these rules. The MySQL initialisation script above must therefore run from the Guacamole subnet, or after a temporary rule.
 
+## Security alerts
+
+`terraform/alerts.tf` sends two kinds of alerts by email, for the resource group managed by Terraform:
+
+- Microsoft Defender for Cloud security alerts, except informational ones, which do not reach the activity log;
+- role assignments created, updated or deleted on the group or its resources. Assignments made at the subscription level are not covered.
+
+Set `alert_email_addresses` in the production variable file to create them. They are not created while the list is empty:
+
+```
+alert_email_addresses = ["someone@example.org"]
+```
+
 ## Troubleshooting / Résolution des problèmes
 
 > A resource with the ID "/subscriptions/ID/resourceGroups/RG" already exists - to be managed via Terraform this resource needs to be imported into the State.
