@@ -50,3 +50,22 @@ variable "key_vault_secret_manager_object_ids" {
     error_message = "At least one object ID must manage the Key Vault secrets."
   }
 }
+
+variable "filetransfer_share_access_tier" {
+  description = <<-EOT
+    Access tier of the "-guacd-filestransfer" Azure Files share (the one holding
+    the scientific data). Billing only, same performance on all three tiers.
+    Hot or Cool lower the per-GiB price but raise transaction prices; Cool also
+    bills data retrieval per GiB read. Changing the tier costs one write (to
+    Hot/Cool) or read (from Cool/Hot) transaction per file in the share, and is
+    limited to five changes per 30 days. Set to null to leave the tier unmanaged.
+  EOT
+  type        = string
+  default     = "Hot"
+  nullable    = true
+
+  validation {
+    condition     = var.filetransfer_share_access_tier == null ? true : contains(["TransactionOptimized", "Hot", "Cool"], var.filetransfer_share_access_tier)
+    error_message = "The access tier must be TransactionOptimized, Hot, Cool or null."
+  }
+}
