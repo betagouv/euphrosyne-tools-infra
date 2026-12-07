@@ -18,7 +18,9 @@ param subnetResourceGroupName string = resourceGroup().name
 @description('Name of the virtual machine.')
 param vmName string = 'simple-vm'
 
-@description('Project folder name in Azure Fileshare')
+@description('Project folder name in Azure Fileshare: lowercase letters, digits and single hyphens')
+@minLength(1)
+@maxLength(255)
 param fileShareProjectFolder string = vmName
 
 @allowed([
@@ -30,11 +32,15 @@ param fileShareProjectFolder string = vmName
 @description('VM Size, can be Standard_B8ms, Standard_B20ms, Standard_E16s_v5, or Standard_NV12ads_A10_v5')
 param vmSize string = 'Standard_B8ms'
 
-@description('Name of account using the VM')
+@description('Name of account using the VM: letters, digits, dots, hyphens and underscores')
+@minLength(1)
+@maxLength(20)
 param accountName string
 
 @secure()
-@description('Name of account using the VM')
+@description('Password of account using the VM')
+@minLength(1)
+@maxLength(127)
 param accountPassword string
 
 @description('Availibility zones')
@@ -57,9 +63,13 @@ param imageVersion string = 'latest'
 param securityType string = 'Standard'
 
 @description('FileShare name')
+@minLength(3)
+@maxLength(63)
 param fileShareName string
 
 @description('Storage account name')
+@minLength(3)
+@maxLength(24)
 param storageAccountName string
 
 var defaultTags = {
@@ -73,6 +83,18 @@ var customScriptExtensionName = 'mountedDriveManagementExtension'
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2022-05-01' existing = {
   name: storageAccountName
+}
+
+// Settings for mountDrive.ps1, passed as one base64-encoded JSON argument so
+// that no character in them is interpreted by the command line. The script
+// decodes and validates them.
+var mountDriveSettings = {
+  fileShare: fileShareName
+  storageAccount: storageAccount.name
+  storageAccountAccessKey: storageAccount.listKeys().keys[0].value
+  fileShareProjectFolder: fileShareProjectFolder
+  accountName: accountName
+  accountPassword: accountPassword
 }
 
 resource nic 'Microsoft.Network/networkInterfaces@2022-01-01' = {
@@ -142,11 +164,11 @@ resource vm 'Microsoft.Compute/virtualMachines@2022-03-01' = {
     properties: {
       settings: any({
         fileUris: [
-          'https://raw.githubusercontent.com/betagouv/euphrosyne-tools-infra/3dd838b9c35d29077e5bf5a0137cdb089bfa28b4/bicep/mountDrive.ps1'
+          'https://raw.githubusercontent.com/betagouv/euphrosyne-tools-infra/2dd58070f45612d6b9876384a473642180f9e02d/bicep/mountDrive.ps1'
         ]
       })
       protectedSettings: any({
-        commandToExecute: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\mountDrive.ps1 -FileShare "${fileShareName}" -StorageAccountAccessKey "${storageAccount.listKeys().keys[0].value}" -StorageAccount "${storageAccount.name}" -FileShareProjectFolder "${fileShareProjectFolder}" -AccountName "${accountName}" -AccountPassword "${accountPassword}"'
+        commandToExecute: 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\\mountDrive.ps1 -SettingsBase64 ${base64(string(mountDriveSettings))}'
       })
       publisher: 'Microsoft.Compute'
       type: 'CustomScriptExtension'

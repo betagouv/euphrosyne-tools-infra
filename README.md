@@ -109,6 +109,16 @@ This feature cannot be changed on an existing image definition.
 
 `bicep/infra.bicep` runs `bicep/mountDrive.ps1` with the Azure Custom Script Extension to prepare the Windows desktop user and mount one Azure Files project folder as `Z:`.
 
+The template passes the script's settings (file share, storage account, project folder, desktop account) as a single `-SettingsBase64` argument: a base64-encoded JSON object, so that no character in these values is interpreted by the command line. The script decodes it and rejects any value outside its expected format before using it:
+
+| Setting | Accepted values |
+| --- | --- |
+| `storageAccount` | 3 to 24 lowercase letters or digits |
+| `fileShare` | 3 to 63 lowercase letters, digits or single hyphens |
+| `fileShareProjectFolder` | lowercase letters, digits or single hyphens, as produced by slugifying the project name |
+| `accountName` | 1 to 20 letters, digits, dots, hyphens or underscores, not starting with a dot or a hyphen |
+| `accountPassword` | 1 to 127 characters, no control characters |
+
 Mounted path:
 
 ```text
