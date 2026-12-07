@@ -68,6 +68,13 @@ resource "azurerm_linux_web_app" "guacamole-web-app" {
     "MYSQL_PASSWORD"             = azurerm_key_vault_secret.sql-secret-password.value
     "WEBSITE_DNS_SERVER"         = "168.63.129.16"
     "MYSQL_AUTO_CREATE_ACCOUNTS" = "true"
+    // Requests reach Tomcat through the App Service front end. The RemoteIpValve
+    // takes the client address from X-Client-IP, which the front end sets and
+    // overwrites, so that Guacamole (and its login ban) sees the client and not
+    // the front end. Tomcat's default internal proxies (private, link-local
+    // and loopback ranges) are kept.
+    "REMOTE_IP_VALVE_ENABLED"          = "true"
+    "REMOTE_IP_VALVE_REMOTE_IP_HEADER" = "X-Client-IP"
   }
 
   lifecycle {

@@ -119,6 +119,12 @@ The extension creates or updates the local desktop user, enables it, and adds it
 
 The extension installs `C:\ProgramData\Euphrosyne\MountDriveAtLogon.ps1` and registers the `EuphrosyneMountDrive` scheduled task for the exact desktop account, for example `TOMOGRAPHIE\euphrosyne`. The task mounts it when the user logs on, using a non-elevated interactive session. The task cleans stale mappings, waits for TCP `445`, saves the Azure Files credential with `cmdkey`, maps with `/persistent:no`, and logs to `C:\ProgramData\Euphrosyne\Logs\MountDriveAtLogon.log`.
 
+## Guacamole client address
+
+Guacamole runs behind the App Service front end, so Tomcat only sees the front end's address. `terraform/guacamole.tf` enables Tomcat's `RemoteIpValve` (`REMOTE_IP_VALVE_ENABLED`) and reads the client address from the `X-Client-IP` header, which the front end sets and overwrites. Guacamole's login ban, enabled by default in the `guacamole/guacamole` image, then applies to each client address instead of to all users at once.
+
+To check after a deployment: the Guacamole logs (App Service log stream) show the client's public address for failed logins, not an internal address.
+
 ## Network security groups
 
 `terraform/network_security_groups.tf` attaches an NSG to the VM subnets, the guacd subnet and the MySQL subnet. Without them, Azure allows all traffic inside the VNet and its peerings.
