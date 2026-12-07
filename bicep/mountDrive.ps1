@@ -1,21 +1,10 @@
 param(
+    # Base64-encoded UTF-8 JSON object holding the provisioning settings.
+    # The template passes every value this way so that none of them is
+    # parsed by the shell that runs this script.
     [Parameter(Mandatory=$true)]
-    [string]$FileShare,
-
-    [Parameter(Mandatory=$true)]
-    [string]$StorageAccountAccessKey,
-    
-    [Parameter(Mandatory=$true)]
-    [string]$StorageAccount,
-
-    [Parameter(Mandatory=$true)]
-    [string]$FileShareProjectFolder,
-
-    [Parameter(Mandatory=$true)]
-    [string]$AccountName,
-
-    [Parameter(Mandatory=$true)]
-    [string]$AccountPassword,
+    [ValidatePattern('^[A-Za-z0-9+/]+={0,2}\z')]
+    [string]$SettingsBase64,
 
     [string]$DriveLetter = "Z:"
 )
@@ -116,6 +105,70 @@ function Grant-PathAcl {
         throw "icacls failed for $Path with exit code $LASTEXITCODE. $($icaclsOutput -join ' ')"
     }
 }
+
+function Get-RequiredSetting {
+    param(
+        [Parameter(Mandatory=$true)]
+        [object]$Settings,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Name,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Pattern,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Description
+    )
+
+    $property = $Settings.PSObject.Properties[$Name]
+    if (-not $property -or $null -eq $property.Value -or $property.Value -isnot [string]) {
+        throw "Setting $Name is missing or is not a string."
+    }
+
+    $value = [string]$property.Value
+    if ($value -cnotmatch $Pattern) {
+        throw "Setting $Name is invalid: $Description"
+    }
+
+    return $value
+}
+
+try {
+    $settingsJson = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($SettingsBase64))
+    $settings = $settingsJson | ConvertFrom-Json
+} catch {
+    throw "SettingsBase64 must be a base64-encoded JSON object."
+}
+
+if ($null -eq $settings) {
+    throw "SettingsBase64 must be a base64-encoded JSON object."
+}
+
+# Azure storage account name: 3 to 24 lowercase letters and digits.
+$StorageAccount = Get-RequiredSetting -Settings $settings -Name "storageAccount" `
+    -Pattern '^[a-z0-9]{3,24}\z' `
+    -Description "expected 3 to 24 lowercase letters or digits."
+# Storage account key: base64.
+$StorageAccountAccessKey = Get-RequiredSetting -Settings $settings -Name "storageAccountAccessKey" `
+    -Pattern '^[A-Za-z0-9+/]{1,256}={0,2}\z' `
+    -Description "expected a base64 value."
+# Azure file share name: 3 to 63 lowercase letters, digits and single hyphens.
+$FileShare = Get-RequiredSetting -Settings $settings -Name "fileShare" `
+    -Pattern '^(?=.{3,63}\z)[a-z0-9]+(-[a-z0-9]+)*\z' `
+    -Description "expected 3 to 63 lowercase letters, digits or single hyphens."
+# Project folder: a slug, as built from the project name.
+$FileShareProjectFolder = Get-RequiredSetting -Settings $settings -Name "fileShareProjectFolder" `
+    -Pattern '^(?=.{1,255}\z)[a-z0-9]+(-[a-z0-9]+)*\z' `
+    -Description "expected lowercase letters, digits or single hyphens."
+# Local Windows account name: at most 20 characters.
+$AccountName = Get-RequiredSetting -Settings $settings -Name "accountName" `
+    -Pattern '^[A-Za-z0-9_][A-Za-z0-9._-]{0,19}\z' `
+    -Description "expected 1 to 20 letters, digits, dots, hyphens or underscores, not starting with a dot or a hyphen."
+# The password is only passed to PowerShell cmdlets, never to a command line.
+$AccountPassword = Get-RequiredSetting -Settings $settings -Name "accountPassword" `
+    -Pattern '^[^\x00-\x1F]{1,127}\z' `
+    -Description "expected 1 to 127 characters without control characters."
 
 $normalizedDriveLetter = Normalize-DriveLetter -Value $DriveLetter
 $driveName = $normalizedDriveLetter.TrimEnd(":")
